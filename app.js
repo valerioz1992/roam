@@ -565,6 +565,23 @@ const originals=new WeakMap();
  const CITY_AIRPORTS={'pisa':['PSA'],'firenze':['FLR'],'bologna':['BLQ'],'milano':['MXP','LIN','BGY'],'roma':['FCO','CIA'],'venezia':['VCE','TSF'],'napoli':['NAP'],'torino':['TRN'],'madrid':['MAD'],'barcellona':['BCN'],'londra':['LHR','LGW','STN','LTN','LCY'],'parigi':['CDG','ORY','BVA'],'amsterdam':['AMS'],'bruxelles':['BRU','CRL'],'berlino':['BER'],'monaco':['MUC'],'francoforte':['FRA'],'zurigo':['ZRH'],'ginevra':['GVA'],'vienna':['VIE'],'praga':['PRG'],'varsavia':['WAW'],'cracovia':['KRK'],'budapest':['BUD'],'atene':['ATH'],'lisbona':['LIS'],'porto':['OPO'],'dublino':['DUB'],'copenaghen':['CPH'],'stoccolma':['ARN','BMA'],'oslo':['OSL'],'helsinki':['HEL'],'istanbul':['IST','SAW'],'new york':['JFK','LGA','EWR'],'los angeles':['LAX'],'miami':['MIA'],'tokyo':['HND','NRT'],'bangkok':['BKK','DMK'],'singapore':['SIN'],'dubai':['DXB']};
  const resolveCity=value=>{const raw=String(value||'').replace(/[\\u200B-\\u200D\\uFEFF]/g,'').trim(),key=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();const airport=CITY_AIRPORTS[key]||(key==='pisa'?['PSA']:null);if(airport)return airport.join(',');if(/^[a-z]{3}$/i.test(raw))return raw.toUpperCase();throw new Error('Seleziona una città presente nell’elenco: '+raw)};
  const fmtDuration=m=>{const n=Number(m);if(!Number.isFinite(n))return '';const h=Math.floor(n/60),r=n%60;return h+' h'+(r?' '+r+' min':'')};
+ const exploreMinDurationHours=country=>{
+  const c=String(country||'').trim().toLowerCase();
+  if(['australia','nuova zelanda','new zealand'].includes(c))return 11;
+  if(['giappone','japan','corea del sud','south korea','cina','china','india','thailandia','thailand','vietnam','singapore','indonesia','filippine','philippines','malesia','malaysia'].includes(c))return 4.5;
+  if(['stati uniti','united states','usa','canada','messico','mexico','brasile','brazil','argentina','cile','chile','peru','perù','colombia'].includes(c))return 5.5;
+  if(['sudafrica','south africa','kenya','tanzania','namibia','botswana','zambia','zimbabwe','etiopia','ethiopia'].includes(c))return 3.5;
+  if(['marocco','morocco','tunisia','algeria','egitto','egypt','senegal','capo verde','cape verde'].includes(c))return 2;
+  return 0;
+ };
+ const plausibleExploreDuration=(d,departure)=>{
+  const minutes=Number(d.flight_duration),minHours=exploreMinDurationHours(d.country);
+  if(!minHours||!Number.isFinite(minutes)||minutes<=0)return true;
+  // Apply this sanity check only when the departure is a known European airport.
+  const europeanOrigins=new Set(['PSA','FLR','BLQ','MXP','LIN','BGY','FCO','CIA','VCE','TSF','NAP','TRN','MAD','BCN','LHR','LGW','STN','LTN','LCY','CDG','ORY','BVA','AMS','BRU','CRL','BER','MUC','FRA','ZRH','GVA','VIE','PRG','WAW','KRK','BUD','ATH','LIS','OPO','DUB','CPH','ARN','BMA','OSL','HEL','IST','SAW']);
+  const originCodes=String(departure||'').split(',');
+  return !originCodes.some(code=>europeanOrigins.has(code.trim()))||minutes>=minHours*60;
+ };
  const flightList=data=>[...(Array.isArray(data.best_flights)?data.best_flights:[]),...(Array.isArray(data.other_flights)?data.other_flights:[])].slice(0,8);
  function renderFlightResults(target,data){
   if(data.error){target.innerHTML='<div class="flight-message">'+escFlight(data.error)+(data.details?' · '+escFlight(data.details):'')+'</div>';return}
@@ -582,17 +599,24 @@ const originals=new WeakMap();
    return '<article class="flight-card"><h4>'+escFlight(airlines)+'</h4><div class="flight-price">'+(Number.isFinite(price)?price.toLocaleString('it-IT')+' €':'Prezzo da verificare')+'</div><div class="flight-meta">'+(depart&&arrive?escFlight(depart)+' → '+escFlight(arrive)+' · ':'')+(item.total_duration?escFlight(fmtDuration(item.total_duration))+' · ':'')+escFlight(stopText)+'</div><a class="flight-link" href="'+escFlight(link)+'" target="_blank" rel="noopener noreferrer">Apri e verifica su Google Flights ↗</a></article>';
   }).join('')+'<div class="flight-message">Risultati forniti da Google Flights tramite SerpApi. Prezzi, disponibilità, bagagli e condizioni vanno verificati sul sito del venditore.</div>';
  }
- function renderExploreResults(target,data){
+ function renderExploreResults(target,data,departure){
   const destinations=Array.isArray(data.destinations)?data.destinations:[];
   if(data.error){target.innerHTML='<div class="flight-message">'+escFlight(data.error)+'</div>';return}
   if(!destinations.length){target.innerHTML='<div class="flight-message">Non ho trovato mete con questi parametri. Prova un’altra partenza o date flessibili.</div>';return}
-  const sorted=destinations.filter(d=>Number.isFinite(Number(d.flight_price))).sort((a,b)=>Number(a.flight_price)-Number(b.flight_price));
-  const items=(sorted.length?sorted:destinations).slice(0,20);
+  const priced=destinations.filter(d=>d.flight_price!==null&&d.flight_price!==undefined&&String(d.flight_price).trim()!==''&&Number.isFinite(Number(d.flight_price))&&Number(d.flight_price)>0);
+  const valid=priced.filter(d=>plausibleExploreDuration(d,departure));
+  const rejected=priced.length-valid.length;
+  if(!valid.length){
+   target.innerHTML='<div class="flight-message">Il servizio ha restituito destinazioni, ma nessuna ha dati sufficientemente coerenti per essere classificata come offerta. Ho escluso '+rejected+' risultato/i con durata incompatibile con la distanza. Riprova più tardi o verifica direttamente Google Flights.</div>';
+   return;
+  }
+  const sorted=valid.sort((a,b)=>Number(a.flight_price)-Number(b.flight_price));
+  const items=sorted.slice(0,20);
   target.innerHTML='<div class="flight-explore-grid">'+items.map(d=>{
    const price=Number(d.flight_price),duration=d.flight_duration?fmtDuration(d.flight_duration):'',stops=Number.isFinite(Number(d.number_of_stops))?(Number(d.number_of_stops)===0?'Diretto':d.number_of_stops+' scali'):'';
    const href=d.link||d.serpapi_link||'https://www.google.com/travel/explore';
-   return '<article class="flight-explore-card">'+(d.thumbnail?'<img loading="lazy" src="'+escFlight(d.thumbnail)+'" alt="">':'')+'<h4>'+escFlight(d.name||'Destinazione')+'</h4><div class="flight-explore-meta">'+escFlight(d.country||'')+'</div><div class="flight-explore-price">'+(Number.isFinite(price)?price.toLocaleString('it-IT')+' €':'Prezzo non indicato')+'</div><div class="flight-explore-meta">'+(duration?escFlight(duration)+' · ':'')+escFlight(stops)+(d.start_date?' · '+escFlight(d.start_date):'')+'</div><a href="'+escFlight(href)+'" target="_blank" rel="noopener noreferrer">Vedi voli e date ↗</a></article>';
-  }).join('')+'</div><div class="flight-message">Mete suggerite da Google Travel Explore. Prezzi e date sono indicativi e vanno verificati prima di prenotare.</div>';
+   return '<article class="flight-explore-card">'+(d.thumbnail?'<img loading="lazy" src="'+escFlight(d.thumbnail)+'" alt="">':'')+'<h4>'+escFlight(d.name||'Destinazione')+'</h4><div class="flight-explore-meta">'+escFlight(d.country||'')+'</div><div class="flight-explore-price">'+price.toLocaleString('it-IT')+' €</div><div class="flight-explore-meta">'+(duration?escFlight(duration)+' · ':'Durata non indicata · ')+escFlight(stops)+(d.start_date?' · '+escFlight(d.start_date):'')+'</div><a href="'+escFlight(href)+'" target="_blank" rel="noopener noreferrer">Verifica voli e date ↗</a></article>';
+  }).join('')+'</div><div class="flight-message">Risultati ordinati per prezzo. '+(rejected?'Esclusi '+rejected+' risultati con durate palesemente incompatibili. ':'')+'Le tariffe e la disponibilità vanno sempre confermate dal venditore: questa lista non garantisce che siano tutte le mete più economiche.</div>';
  }
  async function exploreAnywhere(button){
   const panel=button.closest('.flight-search-panel'),origin=panel?.querySelector('[name="departure_city"]'),date=panel?.querySelector('[name="outbound_date"]'),ret=panel?.querySelector('[name="return_date"]'),adults=panel?.querySelector('[name="adults"]'),target=panel?.querySelector('[data-flight-results]');
@@ -603,7 +627,7 @@ const originals=new WeakMap();
   if(date?.value)values.outbound_date=date.value;
   if(ret?.value){if(!values.outbound_date||ret.value<values.outbound_date){target.innerHTML='<div class="flight-message">Per indicare il ritorno, scegli prima una data di partenza valida.</div>';return}values.return_date=ret.value}
   const old=button.textContent;button.disabled=true;button.textContent='Cerco le mete più convenienti…';target.innerHTML='<div class="flight-message">Sto cercando destinazioni in tutto il mondo. Attendi qualche secondo…</div>';
-  try{const response=await fetch(WORKER+'/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Ricerca destinazioni non disponibile');renderExploreResults(target,data)}
+  try{const response=await fetch(WORKER+'/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Ricerca destinazioni non disponibile');renderExploreResults(target,data,departure_id)}
   catch(error){target.innerHTML='<div class="flight-message">'+escFlight(error.message||'Errore durante la ricerca delle destinazioni.')+'</div>'}
   finally{button.disabled=false;button.textContent=old||'🌍 Ovunque · trova le mete più economiche'}
  }
