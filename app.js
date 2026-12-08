@@ -437,9 +437,34 @@ const originals=new WeakMap();
    if(transport==='fast'&&legs.length)legs[legs.length-1].mode='plane';
    render();save();
    const note='Percorso preliminare di '+days+' giorni, orientato a '+(focus==='culture'?'storia e cultura':focus==='nature'?'natura e paesaggi':focus==='cities'?'città e gastronomia':'un mix di esperienze')+'. I tempi sono stime indicative: tratte, cambi, stazioni e disponibilità vanno verificati sulle date effettive.';
-   result.innerHTML='<h3>Itinerario ottimizzato · Cina 🇨🇳</h3><p>'+note+'</p><p><strong>'+legs.length+' trasferimenti</strong> · '+safe(byId('diySmartBudget').value)+'</p><p class="diy-help">ROAM ha compilato il pianificatore: puoi modificare città, mezzi e note, poi salvare il viaggio. Non sono orari o tariffe in tempo reale.</p>';
+   const activities={
+    'Pechino':['Arrivo, sistemazione e passeggiata serale','Città Proibita e Piazza Tian’anmen: verificare accessi e prenotazioni','Grande Muraglia: scegliere una sezione e dedicare la giornata all’escursione','Tempio del Cielo e quartieri tradizionali degli hutong'],
+    'Xi’an':['Trasferimento e passeggiata nel quartiere musulmano','Esercito di Terracotta e mausoleo di Qin Shi Huang','Mura cittadine, Torre della Campana e Torre del Tamburo'],
+    'Chengdu':['Centro storico, People’s Park e case da tè','Centro di ricerca e allevamento del panda gigante: controllare prenotazione e orari','Tempio Wuhou e Jinli, oppure escursione a Dujiangyan'],
+    'Chongqing':['Jiefangbei, Hongyadong e lungofiume','Liziba, funivia sullo Yangtze e panorama serale'],
+    'Zhangjiajie':['Trasferimento e visita leggera della città','Parco forestale nazionale: area Yuanjiajie e panorami delle formazioni rocciose','Golden Whip Stream e sentieri del parco','Tianmen Mountain: verificare funivia e accessi'],
+    'Shanghai':['Arrivo e passeggiata sul Bund','Giardino Yu e città vecchia','Pudong, Lujiazui e vista sullo skyline','Concessione francese e Wukang Road','Giornata flessibile: museo, Zhujiajiao o tempo libero'],
+    'Luoyang':['Centro storico e sistemazione','Grotte di Longmen','Tempio del Cavallo Bianco e museo cittadino'],
+    'Fenghuang':['Arrivo e passeggiata nel centro storico','Case tradizionali, ponti e passeggiata lungo il fiume Tuo'],
+    'Guilin':['Arrivo e passeggiata lungo i laghi cittadini','Escursione panoramica sul fiume Li: verificare disponibilità e condizioni','Escursione a Yangshuo e paesaggi carsici','Giornata flessibile per terrazze di riso o relax, secondo stagione'],
+    'Hangzhou':['Lago dell’Ovest e passeggiata lungo la riva','Tempio Lingyin e villaggio del tè Longjing','Giornata flessibile tra parchi, musei e quartieri storici'],
+    'Guangzhou':['Shamian e quartiere storico di Xiguan','Chen Clan Ancestral Hall e cucina cantonese','Canton Tower e lungofiume delle Perle']
+   };
+   const cities=['Pechino'].concat(legs.map(l=>l.to.split(',')[0].trim()));
+   const route=cities.filter((v,i)=>i===0||v!==cities[i-1]);
+   const weights=route.map(city=>city==='Pechino'?(days===14?3:4):city==='Shanghai'?(days===14?3:days===21?4:5):city==='Zhangjiajie'?(days===14?2:4):city==='Xi’an'?(days===14?2:3):city==='Chengdu'?3:city==='Chongqing'?2:city==='Guilin'?4:city==='Fenghuang'?2:city==='Luoyang'?3:city==='Hangzhou'?3:city==='Guangzhou'?3:2);
+   const sum=weights.reduce((a,b)=>a+b,0);
+   const allocation=weights.map(w=>Math.max(1,Math.floor(days*w/sum)));
+   while(allocation.reduce((a,b)=>a+b,0)<days){const ix=allocation.indexOf(Math.min(...allocation));allocation[ix]++;}
+   while(allocation.reduce((a,b)=>a+b,0)>days){const ix=allocation.findIndex(v=>v>1);if(ix<0)break;allocation[ix]--;}
+   let day=1;const cards=[];
+   route.forEach((city,i)=>{const ideas=activities[city]||['Giornata libera per esplorare la città e scegliere un’attività in base ai propri interessi'];for(let j=0;j<allocation[i]&&day<=days;j++,day++){cards.push({day:day,city:city,activity:ideas[j%ideas.length]});}});
+   let saved={};try{saved=JSON.parse(localStorage.getItem('roamChinaDayPlanV1')||'{}')||{};}catch(err){}
+   const dayHtml=`<section class="roam-dayplan"><div class="roam-dayplan-head"><div><span class="eyebrow">IL VIAGGIO, GIORNO PER GIORNO</span><h3>La tua bozza quotidiana</h3><p>Modifica le attività: le modifiche vengono salvate su questo dispositivo.</p></div><span class="roam-dayplan-count">${cards.length} giorni</span></div><div class="roam-dayplan-grid">${cards.map(d=>`<article class="roam-day-card"><label for="roamDay${d.day}"><strong>Giorno ${d.day}</strong><span>${safe(d.city)}</span></label><textarea id="roamDay${d.day}" data-roam-day="${d.day}" rows="3">${safe(saved[d.day]||d.activity)}</textarea></article>`).join('')}</div><p class="diy-help">Le attività sono suggerimenti, non prenotazioni. Orari, aperture, biglietti, accessi e spostamenti locali vanno controllati sui canali ufficiali prima della partenza.</p></section>`;
+   result.innerHTML='<h3>Itinerario ottimizzato · Cina 🇨🇳</h3><p>'+note+'</p><p><strong>'+legs.length+' trasferimenti</strong> · '+safe(byId('diySmartBudget').value)+'</p><p class="diy-help">ROAM ha compilato il pianificatore: puoi modificare città, mezzi e note, poi salvare il viaggio. Non sono orari o tariffe in tempo reale.</p>'+dayHtml;
    result.classList.add('show');result.scrollIntoView({behavior:'smooth',block:'nearest'});save();
   });
+  result.addEventListener('input',e=>{const field=e.target.closest('[data-roam-day]');if(!field)return;let saved={};try{saved=JSON.parse(localStorage.getItem('roamChinaDayPlanV1')||'{}')||{};}catch(err){}saved[field.dataset.roamDay]=field.value;try{localStorage.setItem('roamChinaDayPlanV1',JSON.stringify(saved));}catch(err){}});
   byId('diyChinaPreset')?.addEventListener('click',()=>{
    byId('diyOrigin').value='Pechino, Cina';
    byId('diyDuration').value='Oltre 2 settimane';
