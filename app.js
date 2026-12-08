@@ -18,7 +18,7 @@ function travelKit(c){
   'Cina':{
    intro:'Per la Cina continentale non fare affidamento su Google Maps: usa servizi cartografici locali. Le app e i pagamenti vanno configurati prima della partenza e alcune funzioni possono richiedere verifica del passaporto o della carta.',
    apps:[
-    ['Amap (Gaode Maps)','Mappe, percorsi e navigazione locale. Alternativa pratica ai servizi Google in Cina.','https://english.www.gov.cn/'],
+    ['Amap (Gaode Maps)','Mappe, percorsi e navigazione locale. Alternativa pratica ai servizi Google in Cina.','https://melbourne.china-consulate.gov.cn/eng/bak/notice/202502/t20250225_11561592.htm'],
     ['Alipay','Pagamenti con QR; il Governo cinese indica che i visitatori possono collegare carte internazionali. Disponibilità e limiti dipendono dalla verifica e dalla carta.','https://english.www.gov.cn/2025special/bizexpatsinchina2025/'],
     ['WeChat','Messaggistica e pagamenti Weixin Pay; utile anche per servizi e mini-programmi locali.','https://english.www.gov.cn/2025special/bizexpatsinchina2025/'],
     ['DiDi Greater China','Taxi e ride-hailing; la guida governativa indica registrazione con numero estero e carte internazionali.','https://english.www.gov.cn/2025special/bizexpatsinchina2025/'],
