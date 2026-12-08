@@ -245,7 +245,7 @@ else{if(installNav)installNav.hidden=false;window.addEventListener('load',()=>se
  if(!picker)return;
  const translations={
  en:{
- 'FIND YOUR NEXT DESTINATION':'FIND YOUR NEXT DESTINATION','Carica itinerario Cina · 21 giorni':'Load China itinerary · 21 days','↓ Installa app':'↓ Install app','♡ Preferiti ':'♡ Favorites ','Azzera filtri':'Reset filters',
+ 'FIND YOUR NEXT DESTINATION':'FIND YOUR NEXT DESTINATION','✨ Ottimizza il mio viaggio':'✨ Optimize my trip','Carica itinerario Cina · 21 giorni':'Load China itinerary · 21 days','↓ Installa app':'↓ Install app','♡ Preferiti ':'♡ Favorites ','Azzera filtri':'Reset filters',
  'Il mondo, a portata di viaggio':'The world, within reach','La prossima meta':'Your next destination','inizia da qui.':'starts here.',
  'Esplora le destinazioni, filtra in base al periodo e alle tue esigenze, salva i luoghi che ti ispirano e confrontali.':'Explore destinations, filter by season and your needs, save places that inspire you and compare them.',
  'DESTINAZIONI NEL DATABASE':'DESTINATIONS IN DATABASE','Completezza dei dati':'Data completeness','Paesi con periodo indicato':'Countries with best season listed','Paesi con dato visto':'Countries with visa information','Paesi con modalità visto':'Countries with visa method',
@@ -258,7 +258,7 @@ else{if(installNav)installNav.hidden=false;window.addEventListener('load',()=>se
  'Verifica quale documento è accettato e la sua validità residua.':'Check which travel document is accepted and its remaining validity.','Controlla requisiti di ingresso, eventuale visto e modalità di richiesta.':'Check entry requirements, any visa and application method.','Consulta gli avvisi di sicurezza, la situazione sanitaria e le indicazioni sulla mobilità.':'Check safety notices, health information and mobility guidance.','Annota i contatti dell’Ambasciata o del Consolato italiano.':'Save the contact details of the Italian Embassy or Consulate.','Nessuna valutazione inventata.':'No invented ratings.','Recupero del tasso di cambio…':'Loading exchange rate…','Cambio temporaneamente non disponibile. Riprova più tardi.':'Exchange rate temporarily unavailable. Try again later.','Calcolo in corso…':'Calculating…','Inserisci sia il luogo di partenza sia la destinazione.':'Enter both your origin and destination.','Non trovo una località per':'Could not find a location for','Prova con città e Paese.':'Try a city and country.','Partenza e destinazione sembrano coincidere.':'Origin and destination appear to be the same.'
  },
  es:{
- 'FIND YOUR NEXT DESTINATION':'ENCUENTRA TU PRÓXIMO DESTINO','Carica itinerario Cina · 21 giorni':'Cargar itinerario de China · 21 días','↓ Installa app':'↓ Instalar app','♡ Preferiti ':'♡ Favoritos ','Azzera filtri':'Restablecer filtros',
+ 'FIND YOUR NEXT DESTINATION':'ENCUENTRA TU PRÓXIMO DESTINO','✨ Ottimizza il mio viaggio':'✨ Optimiza mi viaje','Carica itinerario Cina · 21 giorni':'Cargar itinerario de China · 21 días','↓ Installa app':'↓ Instalar app','♡ Preferiti ':'♡ Favoritos ','Azzera filtri':'Restablecer filtros',
  'Il mondo, a portata di viaggio':'El mundo, al alcance de un viaje','La prossima meta':'Tu próximo destino','inizia da qui.':'empieza aquí.',
  'Esplora le destinazioni, filtra in base al periodo e alle tue esigenze, salva i luoghi che ti ispirano e confrontali.':'Explora destinos, filtra por temporada y necesidades, guarda los lugares que te inspiran y compáralos.',
  'DESTINAZIONI NEL DATABASE':'DESTINOS EN LA BASE DE DATOS','Completezza dei dati':'Completitud de los datos','Paesi con periodo indicato':'Países con mejor época indicada','Paesi con dato visto':'Países con información de visado','Paesi con modalità visto':'Países con método de visado',
@@ -390,6 +390,56 @@ const originals=new WeakMap();
   const save=()=>{try{localStorage.setItem(storeKey,JSON.stringify({origin:byId('diyOrigin').value,startDate:byId('diyStartDate').value,legs,duration:byId('diyDuration').value,budget:byId('diyBudget').value,style:byId('diyStyle').value,company:byId('diyCompany').value,notes:byId('diyNotes').value}))}catch(e){}};
   const render=()=>{let from=byId('diyOrigin').value.trim();legsBox.innerHTML=legs.map((leg,i)=>{const origin=from||'Inserisci il punto di partenza';const options=modes.map(([v,label])=>'<option value="'+v+'" '+(leg.mode===v?'selected':'')+'>'+label+'</option>').join('');const card='<article class="diy-leg" data-leg="'+i+'"><div class="diy-leg-top"><span class="diy-leg-title">TRATTA '+(i+1)+' · '+(modes.find(m=>m[0]===leg.mode)?.[1]||'Spostamento')+'</span>'+(legs.length>1?'<button type="button" class="diy-leg-remove" data-remove-leg="'+i+'">Rimuovi</button>':'')+'</div><div class="diy-leg-fields"><div class="field"><label>Partenza</label><div class="diy-leg-origin" data-origin-for="'+(i+1)+'">'+safe(origin)+'</div></div><div class="field"><label for="diyLegTo'+i+'">Arrivo</label><input id="diyLegTo'+i+'" data-leg-field="to" data-index="'+i+'" placeholder="Es. Tokyo, Bangkok…" value="'+safe(leg.to)+'" required></div><div class="field"><label for="diyLegMode'+i+'">Mezzo di trasporto</label><select id="diyLegMode'+i+'" data-leg-field="mode" data-index="'+i+'">'+options+'</select></div><div class="field"><label for="diyLegDate'+i+'">Data della tratta (facoltativa)</label><input id="diyLegDate'+i+'" type="date" data-leg-field="date" data-index="'+i+'" value="'+safe(leg.date)+'"></div><div class="field diy-leg-wide"><label for="diyLegNotes'+i+'">Nota (facoltativa)</label><input id="diyLegNotes'+i+'" data-leg-field="notes" data-index="'+i+'" placeholder="Es. volo diretto, scalo, pernottamento…" value="'+safe(leg.notes)+'"></div></div></article>';from=leg.to.trim()||origin;return card}).join('');byId('diyLegCount').textContent=legs.length+(legs.length===1?' tratta':' tratte')};
   load();render();
+  byId('diyOptimize')?.addEventListener('click',()=>{
+   const country=byId('diySmartCountry').value.trim().toLowerCase();
+   if(!/^(cina|china|repubblica popolare cinese)$/.test(country)){
+    result.innerHTML='<h3>Destinazione non ancora disponibile</h3><p>Per ora l’ottimizzatore contiene percorsi strutturati per la Cina. Per gli altri Paesi preferisco non inventare tappe e collegamenti: li aggiungeremo con dati verificati.</p>';
+    result.classList.add('show');result.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+   }
+   const days=Number(byId('diySmartDays').value),focus=byId('diySmartFocus').value,transport=byId('diySmartTransport').value;
+   byId('diyOrigin').value='Pechino, Cina';
+   byId('diyDuration').value=days===14?'10–14 giorni':'Oltre 2 settimane';
+   byId('diyBudget').value=byId('diySmartBudget').value;
+   byId('diyStyle').value=focus==='culture'?'Città, cultura e gastronomia':focus==='nature'?'Avventura e natura':focus==='cities'?'Città, cultura e gastronomia':'Un po’ di tutto';
+   const leg=(mode,to,notes)=>({mode,to,date:'',notes});
+   if(days===14){
+    legs=[
+     leg('train','Xi’an, Cina','Giorni 1–3 Pechino; treno AV per Xi’an, indicativamente 4,5–6 ore; giorni 4–5 Xi’an'),
+     leg('train','Chengdu, Cina','Giorni 6–7; treno AV indicativamente 3–4 ore'),
+     leg(transport==='train'?'train':'plane','Zhangjiajie, Cina','Giorni 8–10; collegamento da verificare: valutare volo o treno con cambio'),
+     leg('plane','Shanghai, Cina','Giorni 11–14; volo consigliato per risparmiare tempo')
+    ];
+    if(focus==='culture')legs[2]=leg('train','Luoyang, Cina','Giorni 8–10; alternativa culturale con Grotte di Longmen, poi collegamento verso Shanghai da verificare');
+    if(focus==='cities')legs[2]=leg('train','Chongqing, Cina','Giorni 8–10; treno AV da Chengdu circa 1–2 ore, poi volo per Shanghai');
+   }else if(days===21){
+    legs=[
+     leg('train','Xi’an, Cina','Giorni 1–4 Pechino; treno AV indicativamente 4,5–6 ore; giorni 5–7 Xi’an'),
+     leg('train','Chengdu, Cina','Giorni 8–10; treno AV indicativamente 3–4 ore'),
+     leg('train','Chongqing, Cina','Giorni 11–12; treno AV indicativamente 1–2 ore'),
+     leg(transport==='fast'?'plane':'train','Zhangjiajie, Cina','Giorni 13–16; collegamento da verificare, possibile cambio; se si privilegia il tempo valutare un volo'),
+     leg('plane','Shanghai, Cina','Giorni 17–21; volo interno consigliato, in alternativa treno lungo')
+    ];
+    if(focus==='culture')legs.splice(3,1,leg('train','Luoyang, Cina','Giorni 13–16; Grotte di Longmen e patrimonio storico, collegamenti da verificare'));
+    if(focus==='nature')legs.splice(2,1,leg('train','Zhangjiajie, Cina','Giorni 11–15; parco nazionale e Tianmen Mountain'),leg('train','Fenghuang, Cina','Giorni 16–17; borgo storico, collegamento da verificare'),leg('plane','Shanghai, Cina','Giorni 18–21; volo consigliato'));
+   }else{
+    legs=[
+     leg('train','Xi’an, Cina','Giorni 1–4 Pechino; treno AV indicativamente 4,5–6 ore; giorni 5–7 Xi’an'),
+     leg('train','Chengdu, Cina','Giorni 8–11; treno AV indicativamente 3–4 ore'),
+     leg('train','Chongqing, Cina','Giorni 12–14; treno AV indicativamente 1–2 ore'),
+     leg('train','Zhangjiajie, Cina','Giorni 15–18; collegamento da verificare, possibili cambi'),
+     leg('train','Guilin, Cina','Giorni 19–22; collegamento ferroviario da verificare; paesaggi carsici e Yangshuo'),
+     leg('plane','Shanghai, Cina','Giorni 23–28; volo interno consigliato')
+    ];
+    if(focus==='culture')legs.splice(4,1,leg('train','Hangzhou, Cina','Giorni 19–22; Lago dell’Ovest e templi, collegamento ferroviario da verificare'));
+    if(focus==='cities')legs.splice(2,1,leg('train','Guangzhou, Cina','Giorni 12–15; gastronomia e città, treno AV da verificare'),leg('train','Shanghai, Cina','Giorni 16–28; Shanghai e possibili escursioni a Suzhou e Hangzhou'));
+   }
+   if(transport==='train')legs=legs.map((l,i)=>({...l,mode:i===legs.length-1?'train':l.mode==='plane'?'train':l.mode}));
+   if(transport==='fast'&&legs.length)legs[legs.length-1].mode='plane';
+   render();save();
+   const note='Percorso preliminare di '+days+' giorni, orientato a '+(focus==='culture'?'storia e cultura':focus==='nature'?'natura e paesaggi':focus==='cities'?'città e gastronomia':'un mix di esperienze')+'. I tempi sono stime indicative: tratte, cambi, stazioni e disponibilità vanno verificati sulle date effettive.';
+   result.innerHTML='<h3>Itinerario ottimizzato · Cina 🇨🇳</h3><p>'+note+'</p><p><strong>'+legs.length+' trasferimenti</strong> · '+safe(byId('diySmartBudget').value)+'</p><p class="diy-help">ROAM ha compilato il pianificatore: puoi modificare città, mezzi e note, poi salvare il viaggio. Non sono orari o tariffe in tempo reale.</p>';
+   result.classList.add('show');result.scrollIntoView({behavior:'smooth',block:'nearest'});save();
+  });
   byId('diyChinaPreset')?.addEventListener('click',()=>{
    byId('diyOrigin').value='Pechino, Cina';
    byId('diyDuration').value='Oltre 2 settimane';
